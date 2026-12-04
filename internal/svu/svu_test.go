@@ -5,12 +5,12 @@ import (
 	"testing"
 
 	"github.com/Masterminds/semver/v3"
-	"github.com/caarlos0/svu/v3/internal/git"
+	"github.com/caarlos0/svu/v3/internal/vcs"
 	"github.com/stretchr/testify/require"
 )
 
 func TestIsBreaking(t *testing.T) {
-	for _, commit := range []git.Commit{
+	for _, commit := range []vcs.Commit{
 		{Title: "feat!: foo"},
 		{Title: "chore(lala)!: foo"},
 		{Title: "docs: lalala", Body: "BREAKING CHANGE: lalal"},
@@ -21,7 +21,7 @@ func TestIsBreaking(t *testing.T) {
 		})
 	}
 
-	for _, commit := range []git.Commit{
+	for _, commit := range []vcs.Commit{
 		{Title: "feat: foo"},
 		{Title: "chore(lol): foo"},
 		{Title: "docs: lalala"},
@@ -36,7 +36,7 @@ func TestIsBreaking(t *testing.T) {
 }
 
 func TestIsFeature(t *testing.T) {
-	for _, commit := range []git.Commit{
+	for _, commit := range []vcs.Commit{
 		{Title: "feat: foo"},
 		{Title: "feat(lalal): foobar"},
 	} {
@@ -45,7 +45,7 @@ func TestIsFeature(t *testing.T) {
 		})
 	}
 
-	for _, commit := range []git.Commit{
+	for _, commit := range []vcs.Commit{
 		{Title: "fix: foo"},
 		{Title: "chore: foo"},
 		{Title: "docs: lalala"},
@@ -61,7 +61,7 @@ func TestIsFeature(t *testing.T) {
 }
 
 func TestIsPatch(t *testing.T) {
-	for _, commit := range []git.Commit{
+	for _, commit := range []vcs.Commit{
 		{Title: "fix: foo"},
 		{Title: "fix(lalal): lalala"},
 	} {
@@ -70,7 +70,7 @@ func TestIsPatch(t *testing.T) {
 		})
 	}
 
-	for _, commit := range []git.Commit{
+	for _, commit := range []vcs.Commit{
 		{Title: "chore: foobar"},
 		{Title: "docs: something"},
 		{Title: "invalid commit"},
@@ -88,17 +88,17 @@ func TestFindNext(t *testing.T) {
 	version2 := semver.MustParse("v2.4.12")
 	version3 := semver.MustParse("v3.4.5-beta34+ads")
 	for expected, next := range map[string]semver.Version{
-		"0.4.5": findNext(version0a, []git.Commit{{Title: "chore: should do nothing"}}, Options{Ctx: t.Context()}),
-		"0.4.6": findNext(version0a, []git.Commit{{Title: "fix: inc patch"}}, Options{Ctx: t.Context()}),
-		"0.5.0": findNext(version0a, []git.Commit{{Title: "feat: inc minor"}}, Options{Ctx: t.Context()}),
-		"1.0.0": findNext(version0b, []git.Commit{{Title: "feat!: inc minor"}}, Options{Ctx: t.Context()}),
-		"0.6.0": findNext(version0b, []git.Commit{{Title: "feat!: inc minor"}}, Options{Ctx: t.Context(), KeepV0: true}),
-		"1.2.3": findNext(version1, []git.Commit{{Title: "chore: should do nothing"}}, Options{Ctx: t.Context()}),
-		"1.2.4": findNext(version1, []git.Commit{{Title: "chore: always"}}, Options{Ctx: t.Context(), Always: true}),
-		"1.3.0": findNext(version1, []git.Commit{{Title: "feat: inc major"}}, Options{Ctx: t.Context()}),
-		"2.0.0": findNext(version1, []git.Commit{{Title: "chore!: hashbang incs major"}}, Options{Ctx: t.Context()}),
-		"3.0.0": findNext(version2, []git.Commit{{Title: "feat: something", Body: "BREAKING CHANGE: increases major"}}, Options{Ctx: t.Context()}),
-		"3.5.0": findNext(version3, []git.Commit{{Title: "feat: inc major"}}, Options{Ctx: t.Context()}),
+		"0.4.5": findNext(version0a, []vcs.Commit{{Title: "chore: should do nothing"}}, Options{Ctx: t.Context()}),
+		"0.4.6": findNext(version0a, []vcs.Commit{{Title: "fix: inc patch"}}, Options{Ctx: t.Context()}),
+		"0.5.0": findNext(version0a, []vcs.Commit{{Title: "feat: inc minor"}}, Options{Ctx: t.Context()}),
+		"1.0.0": findNext(version0b, []vcs.Commit{{Title: "feat!: inc minor"}}, Options{Ctx: t.Context()}),
+		"0.6.0": findNext(version0b, []vcs.Commit{{Title: "feat!: inc minor"}}, Options{Ctx: t.Context(), KeepV0: true}),
+		"1.2.3": findNext(version1, []vcs.Commit{{Title: "chore: should do nothing"}}, Options{Ctx: t.Context()}),
+		"1.2.4": findNext(version1, []vcs.Commit{{Title: "chore: always"}}, Options{Ctx: t.Context(), Always: true}),
+		"1.3.0": findNext(version1, []vcs.Commit{{Title: "feat: inc major"}}, Options{Ctx: t.Context()}),
+		"2.0.0": findNext(version1, []vcs.Commit{{Title: "chore!: hashbang incs major"}}, Options{Ctx: t.Context()}),
+		"3.0.0": findNext(version2, []vcs.Commit{{Title: "feat: something", Body: "BREAKING CHANGE: increases major"}}, Options{Ctx: t.Context()}),
+		"3.5.0": findNext(version3, []vcs.Commit{{Title: "feat: inc major"}}, Options{Ctx: t.Context()}),
 	} {
 		t.Run(expected, func(t *testing.T) {
 			require.Equal(t, expected, next.String())
@@ -110,7 +110,7 @@ func TestCmd(t *testing.T) {
 	ver := func() *semver.Version { return semver.MustParse("1.2.3-pre+123") }
 	t.Run("current", func(t *testing.T) {
 		t.Run("version has meta", func(t *testing.T) {
-			v, err := nextVersion(ver(), "v1.2.3", Options{
+			v, err := nextVersion(vcs.Detect(t.TempDir()), ver(), "v1.2.3", Options{
 				Ctx:    t.Context(),
 				Action: Current,
 			})
@@ -118,7 +118,7 @@ func TestCmd(t *testing.T) {
 			require.Equal(t, "1.2.3-pre+123", v.String())
 		})
 		t.Run("version is clean", func(t *testing.T) {
-			v, err := nextVersion(semver.MustParse("v1.2.3"), "v1.2.3", Options{
+			v, err := nextVersion(vcs.Detect(t.TempDir()), semver.MustParse("v1.2.3"), "v1.2.3", Options{
 				Ctx:    t.Context(),
 				Action: Current,
 			})
@@ -129,7 +129,7 @@ func TestCmd(t *testing.T) {
 
 	t.Run("minor", func(t *testing.T) {
 		t.Run("clean", func(t *testing.T) {
-			v, err := nextVersion(ver(), "v1.2.3", Options{
+			v, err := nextVersion(vcs.Detect(t.TempDir()), ver(), "v1.2.3", Options{
 				Ctx:    t.Context(),
 				Action: Minor,
 			})
@@ -137,7 +137,7 @@ func TestCmd(t *testing.T) {
 			require.Equal(t, "1.3.0", v.String())
 		})
 		t.Run("metadata", func(t *testing.T) {
-			v, err := nextVersion(ver(), "v1.2.3", Options{
+			v, err := nextVersion(vcs.Detect(t.TempDir()), ver(), "v1.2.3", Options{
 				Ctx:      t.Context(),
 				Action:   Minor,
 				Metadata: "124",
@@ -146,7 +146,7 @@ func TestCmd(t *testing.T) {
 			require.Equal(t, "1.3.0+124", v.String())
 		})
 		t.Run("prerelease", func(t *testing.T) {
-			v, err := nextVersion(ver(), "v1.2.3", Options{
+			v, err := nextVersion(vcs.Detect(t.TempDir()), ver(), "v1.2.3", Options{
 				Ctx:        t.Context(),
 				Action:     Minor,
 				PreRelease: "alpha.1",
@@ -155,7 +155,7 @@ func TestCmd(t *testing.T) {
 			require.Equal(t, "1.3.0-alpha.1", v.String())
 		})
 		t.Run("all", func(t *testing.T) {
-			v, err := nextVersion(ver(), "v1.2.3", Options{
+			v, err := nextVersion(vcs.Detect(t.TempDir()), ver(), "v1.2.3", Options{
 				Ctx:        t.Context(),
 				Action:     Minor,
 				PreRelease: "alpha.2",
@@ -168,7 +168,7 @@ func TestCmd(t *testing.T) {
 
 	t.Run("patch", func(t *testing.T) {
 		t.Run("clean", func(t *testing.T) {
-			v, err := nextVersion(semver.MustParse("1.2.3"), "v1.2.3", Options{
+			v, err := nextVersion(vcs.Detect(t.TempDir()), semver.MustParse("1.2.3"), "v1.2.3", Options{
 				Ctx:    t.Context(),
 				Action: Patch,
 			})
@@ -176,7 +176,7 @@ func TestCmd(t *testing.T) {
 			require.Equal(t, "1.2.4", v.String())
 		})
 		t.Run("previous had meta", func(t *testing.T) {
-			v, err := nextVersion(semver.MustParse("1.2.3-alpha.1+1"), "v1.2.3", Options{
+			v, err := nextVersion(vcs.Detect(t.TempDir()), semver.MustParse("1.2.3-alpha.1+1"), "v1.2.3", Options{
 				Ctx:    t.Context(),
 				Action: Patch,
 			})
@@ -184,7 +184,7 @@ func TestCmd(t *testing.T) {
 			require.Equal(t, "1.2.3", v.String())
 		})
 		t.Run("previous had meta + always", func(t *testing.T) {
-			v, err := nextVersion(semver.MustParse("1.2.3-alpha.1+1"), "v1.2.3", Options{
+			v, err := nextVersion(vcs.Detect(t.TempDir()), semver.MustParse("1.2.3-alpha.1+1"), "v1.2.3", Options{
 				Ctx:    t.Context(),
 				Action: Patch,
 				Always: true,
@@ -193,7 +193,7 @@ func TestCmd(t *testing.T) {
 			require.Equal(t, "1.2.3", v.String())
 		})
 		t.Run("previous had meta + always, add meta", func(t *testing.T) {
-			v, err := nextVersion(semver.MustParse("1.2.3-alpha.1+1"), "v1.2.3-alpha.1+1", Options{
+			v, err := nextVersion(vcs.Detect(t.TempDir()), semver.MustParse("1.2.3-alpha.1+1"), "v1.2.3-alpha.1+1", Options{
 				Ctx:        t.Context(),
 				Action:     Patch,
 				Always:     true,
@@ -204,7 +204,7 @@ func TestCmd(t *testing.T) {
 			require.Equal(t, "1.2.3-alpha.2+10", v.String())
 		})
 		t.Run("previous had meta, change it", func(t *testing.T) {
-			v, err := nextVersion(semver.MustParse("1.2.3-alpha.1+1"), "v1.2.3-alpha.1+1", Options{
+			v, err := nextVersion(vcs.Detect(t.TempDir()), semver.MustParse("1.2.3-alpha.1+1"), "v1.2.3-alpha.1+1", Options{
 				Ctx:        t.Context(),
 				Action:     Patch,
 				PreRelease: "alpha.2",
@@ -214,7 +214,7 @@ func TestCmd(t *testing.T) {
 			require.Equal(t, "1.2.3-alpha.2+10", v.String())
 		})
 		t.Run("metadata", func(t *testing.T) {
-			v, err := nextVersion(semver.MustParse("1.2.3"), "v1.2.3", Options{
+			v, err := nextVersion(vcs.Detect(t.TempDir()), semver.MustParse("1.2.3"), "v1.2.3", Options{
 				Ctx:      t.Context(),
 				Action:   Patch,
 				Metadata: "124",
@@ -223,7 +223,7 @@ func TestCmd(t *testing.T) {
 			require.Equal(t, "1.2.4+124", v.String())
 		})
 		t.Run("prerelease", func(t *testing.T) {
-			v, err := nextVersion(semver.MustParse("1.2.3"), "v1.2.3", Options{
+			v, err := nextVersion(vcs.Detect(t.TempDir()), semver.MustParse("1.2.3"), "v1.2.3", Options{
 				Ctx:        t.Context(),
 				Action:     Patch,
 				PreRelease: "alpha.1",
@@ -232,7 +232,7 @@ func TestCmd(t *testing.T) {
 			require.Equal(t, "1.2.4-alpha.1", v.String())
 		})
 		t.Run("all meta", func(t *testing.T) {
-			v, err := nextVersion(semver.MustParse("1.2.3"), "v1.2.3", Options{
+			v, err := nextVersion(vcs.Detect(t.TempDir()), semver.MustParse("1.2.3"), "v1.2.3", Options{
 				Ctx:        t.Context(),
 				Action:     Patch,
 				Metadata:   "125",
@@ -245,7 +245,7 @@ func TestCmd(t *testing.T) {
 
 	t.Run("major", func(t *testing.T) {
 		t.Run("no meta", func(t *testing.T) {
-			v, err := nextVersion(ver(), "v1.2.3", Options{
+			v, err := nextVersion(vcs.Detect(t.TempDir()), ver(), "v1.2.3", Options{
 				Ctx:    t.Context(),
 				Action: Major,
 			})
@@ -253,7 +253,7 @@ func TestCmd(t *testing.T) {
 			require.Equal(t, "2.0.0", v.String())
 		})
 		t.Run("metadata", func(t *testing.T) {
-			v, err := nextVersion(ver(), "v1.2.3", Options{
+			v, err := nextVersion(vcs.Detect(t.TempDir()), ver(), "v1.2.3", Options{
 				Ctx:      t.Context(),
 				Action:   Major,
 				Metadata: "124",
@@ -262,7 +262,7 @@ func TestCmd(t *testing.T) {
 			require.Equal(t, "2.0.0+124", v.String())
 		})
 		t.Run("prerelease", func(t *testing.T) {
-			v, err := nextVersion(ver(), "v1.2.3", Options{
+			v, err := nextVersion(vcs.Detect(t.TempDir()), ver(), "v1.2.3", Options{
 				Ctx:        t.Context(),
 				Action:     Major,
 				PreRelease: "alpha.1",
@@ -271,7 +271,7 @@ func TestCmd(t *testing.T) {
 			require.Equal(t, "2.0.0-alpha.1", v.String())
 		})
 		t.Run("all meta", func(t *testing.T) {
-			v, err := nextVersion(ver(), "v1.2.3", Options{
+			v, err := nextVersion(vcs.Detect(t.TempDir()), ver(), "v1.2.3", Options{
 				Ctx:        t.Context(),
 				Action:     Major,
 				PreRelease: "alpha.2",
@@ -284,11 +284,11 @@ func TestCmd(t *testing.T) {
 
 	t.Run("errors", func(t *testing.T) {
 		t.Run("invalid build", func(t *testing.T) {
-			_, err := nextVersion(semver.MustParse("1.2.3"), "v1.2.3", Options{Ctx: t.Context()})
+			_, err := nextVersion(vcs.Detect(t.TempDir()), semver.MustParse("1.2.3"), "v1.2.3", Options{Ctx: t.Context()})
 			require.Error(t, err)
 		})
 		t.Run("invalid prerelease", func(t *testing.T) {
-			_, err := nextVersion(semver.MustParse("1.2.3"), "v1.2.3", Options{Ctx: t.Context()})
+			_, err := nextVersion(vcs.Detect(t.TempDir()), semver.MustParse("1.2.3"), "v1.2.3", Options{Ctx: t.Context()})
 			require.Error(t, err)
 		})
 	})
